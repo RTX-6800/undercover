@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1226">
+<meta name="apple-mobile-web-app-title" content="Undercover">
+<title>Undercover</title>
+<style>
+  :root{
+    --bg:#0f1226; --bg2:#171a35; --card:#1f2347; --card2:#272c57;
+    --txt:#eef0ff; --muted:#9aa0c9; --accent:#6c7bff; --accent2:#8a5cff;
+    --good:#27c499; --bad:#ff5d6c; --warn:#ffb547; --line:#33386b;
+    --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:linear-gradient(160deg,var(--bg),var(--bg2));
+    color:var(--txt);
+    -webkit-user-select:none; user-select:none;
+    overscroll-behavior:none;
+  }
+  #app{
+    max-width:560px;margin:0 auto;min-height:100%;
+    padding:calc(16px + var(--safe-t)) 18px calc(20px + var(--safe-b));
+    display:flex;flex-direction:column;
+  }
+  .screen{display:none;flex:1;flex-direction:column;animation:fade .25s ease;}
+  .screen.active{display:flex;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  h1{font-size:34px;margin:6px 0 2px;letter-spacing:.5px;}
+  h2{font-size:22px;margin:0 0 14px;}
+  .tag{color:var(--muted);font-size:15px;margin-bottom:18px;line-height:1.4;}
+  .muted{color:var(--muted);}
+  .center{text-align:center;}
+  .grow{flex:1;}
+  .spacer{height:14px;}
+
+  button{
+    font:inherit;color:var(--txt);border:none;border-radius:16px;
+    padding:16px 18px;width:100%;cursor:pointer;font-weight:600;font-size:17px;
+    background:var(--card);border:1px solid var(--line);
+    transition:transform .06s ease, background .15s ease;
+  }
+  button:active{transform:scale(.97);}
+  .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;}
+  .btn-good{background:linear-gradient(135deg,#1fae89,#27c499);border:none;}
+  .btn-bad{background:linear-gradient(135deg,#e0495a,#ff5d6c);border:none;}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--muted);}
+  .btn-row{display:flex;gap:10px;}
+  .btn-row button{margin:0;}
+
+  .stack>*{margin-top:12px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;}
+
+  /* Stepper */
+  .stepper{display:flex;align-items:center;justify-content:space-between;
+    background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 10px;}
+  .stepper .lbl{display:flex;flex-direction:column;padding-left:8px;}
+  .stepper .lbl small{color:var(--muted);font-weight:500;font-size:13px;}
+  .stepper .lbl b{font-size:17px;}
+  .stepper .controls{display:flex;align-items:center;gap:6px;}
+  .stepper .controls button{width:46px;height:46px;padding:0;font-size:24px;border-radius:12px;}
+  .stepper .val{min-width:34px;text-align:center;font-size:20px;font-weight:700;}
+
+  .switch{display:flex;align-items:center;justify-content:space-between;
+    background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;}
+  .toggle{width:58px;height:34px;border-radius:20px;background:#3a3f74;position:relative;transition:background .2s;flex:0 0 auto;}
+  .toggle.on{background:var(--good);}
+  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .2s;}
+  .toggle.on::after{left:27px;}
+
+  .names{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+  .names input{font:inherit;color:var(--txt);background:var(--bg2);border:1px solid var(--line);
+    border-radius:12px;padding:12px 14px;width:100%;-webkit-user-select:text;user-select:text;}
+
+  .err{color:var(--bad);font-size:14px;min-height:18px;margin-top:4px;text-align:center;}
+
+  /* Reveal card */
+  .reveal{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;}
+  .player-name{font-size:26px;font-weight:700;}
+  .word-card{
+    width:100%;border-radius:24px;padding:42px 20px;margin:14px 0;
+    background:linear-gradient(135deg,var(--card),var(--card2));border:1px solid var(--line);
+    min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  }
+  .word{font-size:42px;font-weight:800;letter-spacing:.5px;line-height:1.1;}
+  .word.blanc{font-size:30px;color:var(--warn);}
+  .hint{color:var(--muted);font-size:15px;}
+  .progress{color:var(--muted);font-size:14px;margin-bottom:6px;}
+
+  /* Player chips / vote list */
+  .plist{display:flex;flex-direction:column;gap:10px;margin-top:4px;}
+  .plist button{display:flex;align-items:center;justify-content:space-between;text-align:left;}
+  .plist .dead{opacity:.45;text-decoration:line-through;}
+  .role-pill{font-size:13px;padding:4px 10px;border-radius:999px;font-weight:700;}
+  .pill-civil{background:rgba(39,196,153,.18);color:var(--good);}
+  .pill-under{background:rgba(255,93,108,.18);color:var(--bad);}
+  .pill-blanc{background:rgba(255,181,71,.18);color:var(--warn);}
+
+  .order{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
+  .order .o{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:600;}
+  .order .o b{color:var(--accent);}
+
+  .big-result{font-size:30px;font-weight:800;text-align:center;margin:8px 0;}
+  .result-civil{color:var(--good);} .result-under{color:var(--bad);} .result-blanc{color:var(--warn);}
+
+  .score-line{display:flex;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line);}
+  .score-line:last-child{border-bottom:none;}
+  .topbar{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .topbar .back{width:auto;padding:8px 14px;border-radius:12px;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:15px;}
+  .topbar h2{margin:0;flex:1;}
+  ul.rules{padding-left:18px;line-height:1.55;color:var(--txt);}
+  ul.rules li{margin-bottom:10px;}
+  .kbd{color:var(--accent);font-weight:700;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ACCUEIL -->
+  <section id="screen-home" class="screen active">
+    <div class="grow center" style="display:flex;flex-direction:column;justify-content:center;">
+      <h1>🕵️ Undercover</h1>
+      <p class="tag">Le jeu où il faut démasquer les imposteurs… ou survivre sans se faire repérer.</p>
+    </div>
+    <div class="stack">
+      <button class="btn-primary" onclick="goConfig()">Nouvelle partie</button>
+      <button class="btn-ghost" onclick="show('screen-rules')">Comment jouer</button>
+      <button class="btn-ghost" onclick="openScore()">Scores</button>
+    </div>
+    <p class="center muted" style="margin-top:16px;font-size:13px;">Astuce : « Partager » → « Sur l'écran d'accueil » pour l'avoir comme une app.</p>
+  </section>
+
+  <!-- CONFIGURATION -->
+  <section id="screen-config" class="screen">
+    <div class="topbar"><button class="back" onclick="show('screen-home')">‹ Retour</button><h2>Configuration</h2></div>
+    <div class="stack">
+      <div class="stepper">
+        <div class="lbl"><b>Joueurs</b><small>de 3 à 20</small></div>
+        <div class="controls">
+          <button onclick="changePlayers(-1)">−</button>
+          <span class="val" id="val-players">5</span>
+          <button onclick="changePlayers(1)">+</button>
+        </div>
+      </div>
+      <div class="stepper">
+        <div class="lbl"><b>Undercover</b><small id="under-hint">imposteurs avec un mot proche</small></div>
+        <div class="controls">
+          <button onclick="changeUnder(-1)">−</button>
+          <span class="val" id="val-under">1</span>
+          <button onclick="changeUnder(1)">+</button>
+        </div>
+      </div>
+      <div class="switch" onclick="toggleBlanc()">
+        <div class="lbl" style="padding-left:0;"><b>Monsieur Blanc</b><small class="muted">aucun mot, doit bluffer</small></div>
+        <div class="toggle" id="toggle-blanc"></div>
+      </div>
+      <div class="card">
+        <b>Noms des joueurs</b>
+        <div class="muted" style="font-size:13px;margin-top:2px;">Optionnel — laisse vide pour « Joueur 1, 2… »</div>
+        <div class="names" id="names"></div>
+      </div>
+      <div class="err" id="config-err"></div>
+      <button class="btn-primary" onclick="startGame()">Distribuer les mots</button>
+    </div>
+  </section>
+
+  <!-- DISTRIBUTION -->
+  <section id="screen-distribution" class="screen">
+    <div class="progress center" id="dist-progress"></div>
+    <div class="reveal">
+      <div class="player-name" id="dist-name"></div>
+      <div class="word-card" id="dist-card" onclick="toggleReveal()">
+        <div id="dist-front">
+          <div style="font-size:54px;">📱</div>
+          <div class="hint">Touche pour voir ton mot</div>
+        </div>
+        <div id="dist-back" style="display:none;">
+          <div class="word" id="dist-word"></div>
+          <div class="hint" id="dist-sub"></div>
+        </div>
+      </div>
+      <div class="hint" id="dist-instr">Garde-le secret, puis passe le téléphone.</div>
+    </div>
+    <button class="btn-primary" id="dist-next" onclick="distNext()" style="visibility:hidden;">Suivant</button>
+  </section>
+
+  <!-- PARTIE : description -->
+  <section id="screen-describe" class="screen">
+    <div class="topbar"><h2>À la description</h2></div>
+    <p class="tag">Chacun décrit son mot en une phrase (sans le dire !), dans cet ordre :</p>
+    <div class="order" id="describe-order"></div>
+    <div class="spacer"></div>
+    <div class="card">
+      <b>Joueurs en lice</b>
+      <div class="plist" id="describe-players" style="margin-top:10px;"></div>
+    </div>
+    <div class="grow"></div>
+    <button class="btn-primary" onclick="goVote()">Passer au vote</button>
+  </section>
+
+  <!-- PARTIE : vote -->
+  <section id="screen-vote" class="screen">
+    <div class="topbar"><h2>Qui éliminer ?</h2></div>
+    <p class="tag">Après le débat, touchez le joueur que le groupe décide d'éliminer.</p>
+    <div class="plist" id="vote-players"></div>
+    <div class="grow"></div>
+    <button class="btn-ghost" onclick="show('screen-describe')">‹ Revenir aux descriptions</button>
+  </section>
+
+  <!-- PARTIE : révélation élimination -->
+  <section id="screen-eliminated" class="screen">
+    <div class="grow center" style="display:flex;flex-direction:column;justify-content:center;">
+      <div class="player-name" id="elim-name"></div>
+      <div class="word-card">
+        <div id="elim-role" class="role-pill" style="align-self:center;margin-bottom:10px;"></div>
+        <div class="word" id="elim-word"></div>
+        <div class="hint" id="elim-sub"></div>
+      </div>
+    </div>
+    <button class="btn-primary" id="elim-continue" onclick="afterElimination()">Continuer</button>
+  </section>
+
+  <!-- MONSIEUR BLANC : tentative -->
+  <section id="screen-blanc" class="screen">
+    <div class="grow center" style="display:flex;flex-direction:column;justify-content:center;gap:12px;">
+      <div style="font-size:54px;">🎩</div>
+      <div class="player-name" id="blanc-name"></div>
+      <p class="tag" style="margin:0;">Dernière chance ! Annonce à voix haute le <b>mot des civils</b>. Si tu trouves, tu voles la victoire.</p>
+      <button class="btn-ghost" onclick="revealCivilWord()" id="blanc-reveal-btn">Révéler le mot des civils</button>
+      <div class="word" id="blanc-civil-word" style="display:none;color:var(--good);"></div>
+    </div>
+    <div class="btn-row" id="blanc-judge" style="display:none;">
+      <button class="btn-bad" onclick="blancGuess(false)">Raté</button>
+      <button class="btn-good" onclick="blancGuess(true)">Trouvé !</button>
+    </div>
+  </section>
+
+  <!-- FIN -->
+  <section id="screen-end" class="screen">
+    <div class="grow" style="display:flex;flex-direction:column;justify-content:center;">
+      <div class="big-result" id="end-result"></div>
+      <p class="tag center" id="end-sub"></p>
+      <div class="card">
+        <b>Les rôles</b>
+        <div class="plist" id="end-reveal" style="margin-top:10px;"></div>
+      </div>
+    </div>
+    <div class="stack">
+      <button class="btn-primary" onclick="replaySame()">Rejouer (mêmes joueurs)</button>
+      <button class="btn-ghost" onclick="goConfig()">Changer la configuration</button>
+      <button class="btn-ghost" onclick="show('screen-home')">Accueil</button>
+    </div>
+  </section>
+
+  <!-- SCORES -->
+  <section id="screen-score" class="screen">
+    <div class="topbar"><button class="back" onclick="show('screen-home')">‹ Retour</button><h2>Scores</h2></div>
+    <div class="card" id="score-box"></div>
+    <div class="spacer"></div>
+    <button class="btn-ghost" onclick="resetScore()">Remettre les scores à zéro</button>
+  </section>
+
+  <!-- RÈGLES -->
+  <section id="screen-rules" class="screen">
+    <div class="topbar"><button class="back" onclick="show('screen-home')">‹ Retour</button><h2>Comment jouer</h2></div>
+    <ul class="rules">
+      <li><b>Les rôles.</b> La majorité sont des <span class="kbd">Civils</span> et partagent le même mot. Un ou plusieurs <span class="kbd">Undercover</span> reçoivent un mot <i>proche</i> mais différent — sans savoir qu'ils sont les imposteurs. <span class="kbd">Monsieur Blanc</span> (optionnel) n'a aucun mot.</li>
+      <li><b>Distribution.</b> Faites tourner le téléphone : chacun découvre son mot en secret, puis le masque avant de passer.</li>
+      <li><b>Description.</b> À tour de rôle, chacun décrit son mot en une phrase, sans jamais le prononcer. Trop précis et l'undercover vous copie ; trop vague et vous devenez suspect.</li>
+      <li><b>Vote.</b> Après le débat, tout le monde vote. Le joueur désigné est éliminé et son rôle révélé.</li>
+      <li><b>Victoire.</b> Les <span class="kbd">Civils</span> gagnent quand tous les imposteurs sont éliminés. Les <span class="kbd">imposteurs</span> gagnent s'ils deviennent aussi nombreux que les civils. Si <span class="kbd">Monsieur Blanc</span> est éliminé, il peut deviner le mot des civils pour voler la victoire.</li>
+    </ul>
+    <div class="grow"></div>
+    <button class="btn-primary" onclick="goConfig()">Commencer une partie</button>
+  </section>
+
+</div>
+
+<script>
+/* ====== BASE DE MOTS (paires proches mais distinctes) ====== */
+const WORD_PAIRS = [
+  ["Chat","Tigre"],["Chien","Loup"],["Lion","Tigre"],["Cheval","Âne"],
+  ["Lapin","Lièvre"],["Souris","Rat"],["Grenouille","Crapaud"],["Tortue","Escargot"],
+  ["Dauphin","Requin"],["Baleine","Dauphin"],["Aigle","Faucon"],["Hibou","Chouette"],
+  ["Abeille","Guêpe"],["Papillon","Libellule"],["Mouche","Moustique"],["Crocodile","Alligator"],
+  ["Léopard","Guépard"],["Singe","Gorille"],["Pingouin","Manchot"],["Canard","Oie"],
+  ["Poule","Dinde"],["Mouton","Chèvre"],["Vache","Taureau"],["Cochon","Sanglier"],
+  ["Renard","Loup"],["Ours","Panda"],["Écureuil","Marmotte"],["Hérisson","Porc-épic"],
+  ["Serpent","Anguille"],["Araignée","Scorpion"],["Fourmi","Termite"],["Coccinelle","Scarabée"],
+  ["Pieuvre","Calmar"],["Crabe","Homard"],["Crevette","Écrevisse"],["Saumon","Truite"],
+  ["Perroquet","Perruche"],["Pigeon","Tourterelle"],["Corbeau","Corneille"],["Moineau","Mésange"],
+  ["Cygne","Oie"],["Flamant","Héron"],["Autruche","Émeu"],["Zèbre","Cheval"],
+  ["Girafe","Autruche"],["Éléphant","Rhinocéros"],["Hippopotame","Rhinocéros"],["Chameau","Dromadaire"],
+  ["Kangourou","Wallaby"],["Koala","Paresseux"],["Loutre","Castor"],["Phoque","Otarie"],
+  ["Cerf","Biche"],["Chevreuil","Cerf"],["Belette","Furet"],["Taupe","Musaraigne"],
+  ["Chauve-souris","Hirondelle"],["Méduse","Anémone"],["Étoile de mer","Oursin"],["Hamster","Cochon d'Inde"],
+  ["Citron","Orange"],["Clémentine","Mandarine"],["Pamplemousse","Orange"],["Pomme","Poire"],
+  ["Pêche","Abricot"],["Nectarine","Pêche"],["Prune","Mirabelle"],["Cerise","Griotte"],
+  ["Fraise","Framboise"],["Myrtille","Cassis"],["Mûre","Framboise"],["Raisin","Groseille"],
+  ["Banane","Plantain"],["Ananas","Mangue"],["Kiwi","Figue"],["Melon","Pastèque"],
+  ["Avocat","Kiwi"],["Noix","Noisette"],["Amande","Cacahuète"],["Châtaigne","Marron"],
+  ["Tomate","Poivron"],["Courgette","Concombre"],["Aubergine","Courgette"],["Carotte","Panais"],
+  ["Navet","Radis"],["Pomme de terre","Patate douce"],["Oignon","Échalote"],["Ail","Oignon"],
+  ["Poireau","Ciboule"],["Chou","Chou-fleur"],["Brocoli","Chou-fleur"],["Épinard","Salade"],
+  ["Petit pois","Haricot"],["Lentille","Pois chiche"],["Champignon","Truffe"],["Courge","Citrouille"],
+  ["Betterave","Radis"],["Maïs","Blé"],["Asperge","Poireau"],["Artichaut","Endive"],
+  ["Pizza","Quiche"],["Tarte","Quiche"],["Crêpe","Galette"],["Gaufre","Crêpe"],
+  ["Hamburger","Sandwich"],["Hot-dog","Sandwich"],["Pâtes","Riz"],["Spaghetti","Tagliatelle"],
+  ["Lasagne","Gratin"],["Soupe","Velouté"],["Purée","Mousseline"],["Frites","Chips"],
+  ["Pain","Brioche"],["Baguette","Ficelle"],["Croissant","Pain au chocolat"],["Beignet","Donut"],
+  ["Gâteau","Tarte"],["Crème brûlée","Flan"],["Mousse au chocolat","Tiramisu"],["Glace","Sorbet"],
+  ["Yaourt","Fromage blanc"],["Confiture","Marmelade"],["Miel","Sirop"],["Beurre","Margarine"],
+  ["Sel","Poivre"],["Sucre","Miel"],["Moutarde","Mayonnaise"],["Ketchup","Mayonnaise"],
+  ["Saucisse","Merguez"],["Jambon","Bacon"],["Steak","Escalope"],["Poulet","Dinde"],
+  ["Omelette","Œuf au plat"],["Sushi","Maki"],["Couscous","Tajine"],["Paella","Risotto"],
+  ["Raclette","Fondue"],["Cookie","Sablé"],["Macaron","Meringue"],["Bonbon","Chocolat"],
+  ["Chewing-gum","Bonbon"],["Pop-corn","Chips"],["Céréales","Muesli"],["Biscotte","Cracker"],
+  ["Café","Thé"],["Expresso","Café"],["Cappuccino","Latte"],["Thé","Tisane"],
+  ["Chocolat chaud","Café au lait"],["Eau","Limonade"],["Soda","Limonade"],["Coca","Pepsi"],
+  ["Jus d'orange","Jus de pomme"],["Smoothie","Milkshake"],["Lait","Crème"],["Vin","Champagne"],
+  ["Bière","Cidre"],["Whisky","Rhum"],["Vodka","Gin"],["Cocktail","Punch"],
+  ["Sirop","Grenadine"],["Eau gazeuse","Eau plate"],["Café glacé","Thé glacé"],["Mojito","Caïpirinha"],
+  ["Métro","Tramway"],["Bus","Car"],["Train","TGV"],["Tramway","Train"],
+  ["Voiture","Camionnette"],["Camion","Bus"],["Moto","Scooter"],["Vélo","Trottinette"],
+  ["Avion","Hélicoptère"],["Bateau","Ferry"],["Voilier","Yacht"],["Sous-marin","Bateau"],
+  ["Fusée","Navette"],["Montgolfière","Parachute"],["Taxi","VTC"],["Ambulance","Camion de pompiers"],
+  ["Tracteur","Bulldozer"],["Skate","Trottinette"],["Téléphérique","Télésiège"],["Paquebot","Cargo"],
+  ["Jet-ski","Bateau"],["Canoë","Kayak"],["Pédalo","Barque"],["Funiculaire","Téléphérique"],
+  ["Plage","Désert"],["Montagne","Colline"],["Forêt","Jungle"],["Lac","Étang"],
+  ["Rivière","Fleuve"],["Mer","Océan"],["Île","Presqu'île"],["Volcan","Montagne"],
+  ["Grotte","Tunnel"],["Cascade","Fontaine"],["Champ","Prairie"],["Marais","Étang"],
+  ["Ville","Village"],["Quartier","Banlieue"],["Rue","Avenue"],["Place","Parc"],
+  ["Maison","Appartement"],["Villa","Chalet"],["Château","Palais"],["Cabane","Tente"],
+  ["Hôtel","Auberge"],["Hôpital","Clinique"],["École","Collège"],["Université","Lycée"],
+  ["Église","Cathédrale"],["Mosquée","Temple"],["Musée","Galerie"],["Bibliothèque","Librairie"],
+  ["Cinéma","Théâtre"],["Stade","Gymnase"],["Piscine","Spa"],["Restaurant","Brasserie"],
+  ["Café","Bar"],["Boulangerie","Pâtisserie"],["Supermarché","Épicerie"],["Marché","Bazar"],
+  ["Pharmacie","Parfumerie"],["Banque","Poste"],["Gare","Aéroport"],["Port","Quai"],
+  ["Prison","Caserne"],["Usine","Entrepôt"],["Ferme","Grange"],["Zoo","Aquarium"],
+  ["Parc d'attractions","Fête foraine"],["Camping","Bivouac"],["Pont","Viaduc"],["Phare","Tour"],
+  ["Cuisine","Salle à manger"],["Salon","Séjour"],["Chambre","Bureau"],["Salle de bain","Toilettes"],
+  ["Grenier","Cave"],["Garage","Cabanon"],["Balcon","Terrasse"],["Jardin","Cour"],
+  ["Canapé","Fauteuil"],["Chaise","Tabouret"],["Table","Bureau"],["Lit","Canapé-lit"],
+  ["Armoire","Commode"],["Étagère","Bibliothèque"],["Placard","Tiroir"],["Miroir","Tableau"],
+  ["Lampe","Lustre"],["Rideau","Store"],["Tapis","Moquette"],["Coussin","Oreiller"],
+  ["Couette","Couverture"],["Drap","Housse"],["Évier","Lavabo"],["Baignoire","Douche"],
+  ["Four","Micro-ondes"],["Réfrigérateur","Congélateur"],["Lave-linge","Lave-vaisselle"],["Aspirateur","Balai"],
+  ["Stylo","Crayon"],["Feutre","Marqueur"],["Cahier","Carnet"],["Livre","Magazine"],
+  ["Gomme","Taille-crayon"],["Règle","Équerre"],["Ciseaux","Cutter"],["Colle","Scotch"],
+  ["Agrafeuse","Trombone"],["Sac","Cartable"],["Valise","Sac à dos"],["Portefeuille","Porte-monnaie"],
+  ["Clé","Cadenas"],["Parapluie","Parasol"],["Lunettes","Loupe"],["Montre","Bracelet"],
+  ["Téléphone","Tablette"],["Ordinateur","Tablette"],["Télévision","Écran"],["Casque","Écouteurs"],
+  ["Appareil photo","Caméra"],["Calculatrice","Calculette"],["Clavier","Souris"],["Chargeur","Câble"],
+  ["Bougie","Lampe"],["Allumette","Briquet"],["Couteau","Fourchette"],["Cuillère","Louche"],
+  ["Assiette","Bol"],["Verre","Tasse"],["Bouteille","Gourde"],["Casserole","Poêle"],
+  ["Marteau","Maillet"],["Tournevis","Clé à molette"],["Perceuse","Visseuse"],["Scie","Hache"],
+  ["Pelle","Pioche"],["Râteau","Balai"],["Brouette","Charrette"],["Échelle","Escabeau"],
+  ["Seau","Bassine"],["Éponge","Chiffon"],["Savon","Gel douche"],["Shampoing","Après-shampoing"],
+  ["Brosse à dents","Peigne"],["Serviette","Drap de bain"],["Mouchoir","Essuie-tout"],["Bague","Alliance"],
+  ["Pantalon","Jean"],["Short","Bermuda"],["Jupe","Robe"],["Pull","Gilet"],
+  ["T-shirt","Polo"],["Chemise","Blouse"],["Veste","Manteau"],["Blouson","Anorak"],
+  ["Imperméable","Ciré"],["Costume","Smoking"],["Cravate","Nœud papillon"],["Écharpe","Foulard"],
+  ["Bonnet","Casquette"],["Chapeau","Béret"],["Gants","Moufles"],["Chaussettes","Collants"],
+  ["Baskets","Tennis"],["Bottes","Bottines"],["Sandales","Tongs"],["Escarpins","Ballerines"],
+  ["Pyjama","Peignoir"],["Maillot de bain","Bikini"],["Ceinture","Bretelles"],["Sac à main","Pochette"],
+  ["Collier","Pendentif"],["Boucles d'oreilles","Bague"],["Bracelet","Montre"],["Lunettes de soleil","Masque de ski"],
+  ["Médecin","Infirmier"],["Chirurgien","Dentiste"],["Pharmacien","Médecin"],["Vétérinaire","Médecin"],
+  ["Policier","Gendarme"],["Pompier","Secouriste"],["Soldat","Marin"],["Avocat","Juge"],
+  ["Professeur","Instituteur"],["Chercheur","Ingénieur"],["Architecte","Ingénieur"],["Plombier","Électricien"],
+  ["Menuisier","Charpentier"],["Maçon","Couvreur"],["Peintre","Décorateur"],["Mécanicien","Garagiste"],
+  ["Boulanger","Pâtissier"],["Cuisinier","Chef"],["Boucher","Charcutier"],["Serveur","Barman"],
+  ["Coiffeur","Barbier"],["Esthéticienne","Maquilleuse"],["Tailleur","Couturier"],["Cordonnier","Bottier"],
+  ["Jardinier","Paysagiste"],["Agriculteur","Éleveur"],["Pêcheur","Marin"],["Chauffeur","Livreur"],
+  ["Pilote","Steward"],["Facteur","Coursier"],["Caissier","Vendeur"],["Comptable","Banquier"],
+  ["Journaliste","Reporter"],["Photographe","Caméraman"],["Acteur","Comédien"],["Chanteur","Musicien"],
+  ["Danseur","Acrobate"],["Peintre","Sculpteur"],["Écrivain","Poète"],["Bibliothécaire","Libraire"],
+  ["Astronaute","Pilote"],["Scientifique","Inventeur"],["Magicien","Illusionniste"],["Clown","Acrobate"],
+  ["Football","Rugby"],["Basket","Handball"],["Tennis","Badminton"],["Ping-pong","Tennis"],
+  ["Volley","Beach-volley"],["Golf","Mini-golf"],["Boxe","Karaté"],["Judo","Lutte"],
+  ["Natation","Plongée"],["Surf","Bodyboard"],["Ski","Snowboard"],["Patinage","Roller"],
+  ["Escalade","Alpinisme"],["Randonnée","Trekking"],["Course","Marathon"],["Cyclisme","VTT"],
+  ["Équitation","Polo"],["Tir à l'arc","Fléchettes"],["Escrime","Fleuret"],["Gymnastique","Acrobatie"],
+  ["Aviron","Canoë"],["Voile","Kitesurf"],["Karting","Formule 1"],["Hockey","Crosse"],
+  ["Pétanque","Bowling"],["Billard","Snooker"],["Yoga","Pilates"],["Musculation","Fitness"],
+  ["Athlétisme","Décathlon"],["Saut en hauteur","Saut en longueur"],["Marathon","Triathlon"],["Plongeon","Natation"],
+  ["Guitare","Violon"],["Piano","Orgue"],["Violon","Alto"],["Violoncelle","Contrebasse"],
+  ["Flûte","Clarinette"],["Saxophone","Trompette"],["Trompette","Trombone"],["Tambour","Tambourin"],
+  ["Batterie","Percussion"],["Harpe","Lyre"],["Accordéon","Harmonica"],["Banjo","Mandoline"],
+  ["Xylophone","Marimba"],["Cymbales","Gong"],["Maracas","Castagnettes"],["Cor","Tuba"],
+  ["Rock","Pop"],["Jazz","Blues"],["Rap","Hip-hop"],["Reggae","Ska"],
+  ["Classique","Opéra"],["Techno","House"],["Country","Folk"],["Disco","Funk"],
+  ["Neige","Pluie"],["Pluie","Averse"],["Grêle","Neige"],["Brouillard","Brume"],
+  ["Orage","Tempête"],["Tornade","Ouragan"],["Vent","Brise"],["Soleil","Lune"],
+  ["Étoile","Planète"],["Nuage","Brouillard"],["Arc-en-ciel","Aurore boréale"],["Éclair","Foudre"],
+  ["Glace","Givre"],["Rosée","Givre"],["Sécheresse","Canicule"],["Inondation","Crue"],
+  ["Arbre","Buisson"],["Chêne","Hêtre"],["Sapin","Pin"],["Palmier","Cocotier"],
+  ["Saule","Peuplier"],["Bouleau","Tremble"],["Fleur","Plante"],["Rose","Tulipe"],
+  ["Marguerite","Pâquerette"],["Tournesol","Pissenlit"],["Coquelicot","Bleuet"],["Lys","Iris"],
+  ["Cactus","Aloe vera"],["Fougère","Mousse"],["Herbe","Gazon"],["Feuille","Pétale"],
+  ["Racine","Tige"],["Branche","Rameau"],["Galet","Caillou"],["Rocher","Falaise"],
+  ["Sable","Terre"],["Boue","Argile"],["Cristal","Diamant"],["Or","Argent"],
+  ["Bras","Jambe"],["Main","Pied"],["Doigt","Orteil"],["Coude","Genou"],
+  ["Épaule","Hanche"],["Poignet","Cheville"],["Œil","Oreille"],["Nez","Bouche"],
+  ["Dent","Langue"],["Lèvre","Joue"],["Cheveu","Poil"],["Sourcil","Cil"],
+  ["Cœur","Poumon"],["Estomac","Foie"],["Cerveau","Crâne"],["Os","Muscle"],
+  ["Peau","Ongle"],["Veine","Artère"],["Rein","Vessie"],["Sang","Salive"],
+  ["Joie","Bonheur"],["Tristesse","Mélancolie"],["Colère","Rage"],["Peur","Angoisse"],
+  ["Surprise","Étonnement"],["Amour","Tendresse"],["Jalousie","Envie"],["Fierté","Vanité"],
+  ["Honte","Gêne"],["Ennui","Lassitude"],["Stress","Anxiété"],["Calme","Sérénité"],
+  ["Fatigue","Épuisement"],["Courage","Audace"],["Espoir","Optimisme"],["Dégoût","Répulsion"],
+  ["Mathématiques","Physique"],["Histoire","Géographie"],["Français","Littérature"],["Chimie","Biologie"],
+  ["Anglais","Espagnol"],["Dessin","Musique"],["Sport","Récréation"],["Examen","Contrôle"],
+  ["Devoir","Exercice"],["Note","Bulletin"],["Élève","Étudiant"],["Cours","Leçon"],
+  ["Tableau","Ardoise"],["Craie","Marqueur"],["Pupitre","Bureau"],["Diplôme","Certificat"],
+  ["Internet","Wifi"],["Site web","Application"],["Email","SMS"],["Mot de passe","Code"],
+  ["Fichier","Dossier"],["Photo","Vidéo"],["Robot","Drone"],["Imprimante","Scanner"],
+  ["Console","Manette"],["Jeu vidéo","Jeu de société"],["Microphone","Haut-parleur"],["Webcam","Caméra"],
+  ["Disque dur","Clé USB"],["Carte SIM","Carte mémoire"],["Batterie","Pile"],["Antenne","Satellite"],
+  ["Film","Série"],["Comédie","Drame"],["Dessin animé","Manga"],["Documentaire","Reportage"],
+  ["Roman","BD"],["Conte","Légende"],["Poésie","Chanson"],["Pièce de théâtre","Spectacle"],
+  ["Cartes","Dominos"],["Échecs","Dames"],["Puzzle","Mots croisés"],["Dé","Toupie"],
+  ["Poupée","Peluche"],["Ballon","Balle"],["Cerf-volant","Frisbee"],["Toboggan","Balançoire"],
+  ["Magie","Tour de passe-passe"],["Cirque","Carnaval"],["Feu d'artifice","Pétard"],["Pique-nique","Barbecue"],
+  ["Porte","Fenêtre"],["Mur","Cloison"],["Toit","Plafond"],["Escalier","Échelle"],
+  ["Ascenseur","Escalator"],["Cheminée","Radiateur"],["Robinet","Tuyau"],["Interrupteur","Prise"],
+  ["Trottoir","Chaussée"],["Feu rouge","Panneau"],["Passage piéton","Carrefour"],["Lampadaire","Réverbère"],
+  ["Banc","Chaise longue"],["Poubelle","Conteneur"],["Boîte aux lettres","Colis"],["Statue","Monument"],
+  ["Drapeau","Banderole"],["Horloge","Cadran"],["Cloche","Sonnette"],["Clôture","Barrière"],
+  ["Matin","Soir"],["Midi","Minuit"],["Aube","Crépuscule"],["Jour","Semaine"],
+  ["Mois","Année"],["Printemps","Automne"],["Été","Hiver"],["Hier","Demain"],
+  ["Anniversaire","Fête"],["Noël","Nouvel An"],["Pâques","Carnaval"],["Vacances","Week-end"],
+  ["Seconde","Minute"],["Heure","Journée"],["Réveil","Sieste"],["Rendez-vous","Réunion"],
+  ["Rêve","Cauchemar"],["Secret","Mensonge"],["Vérité","Réalité"],["Idée","Pensée"],
+  ["Souvenir","Mémoire"],["Chance","Hasard"],["Destin","Avenir"],["Liberté","Indépendance"],
+  ["Paix","Trêve"],["Guerre","Bataille"],["Victoire","Triomphe"],["Défaite","Échec"],
+  ["Richesse","Fortune"],["Pauvreté","Misère"],["Pouvoir","Autorité"],["Justice","Loi"],
+];
+
+/* ====== Utilitaires ====== */
+const $ = id => document.getElementById(id);
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function store(k,v){ try{localStorage.setItem(k,JSON.stringify(v));}catch(e){} }
+function load(k,d){ try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;} }
+
+/* ====== Anti-répétition : deck mélangé d'indices de paires ====== */
+function drawPair(){
+  let deck = load('uc_deck', []);
+  if(!Array.isArray(deck) || deck.length===0){
+    deck = shuffle(WORD_PAIRS.map((_,i)=>i));
+  }
+  const idx = deck.pop();
+  store('uc_deck', deck);
+  return WORD_PAIRS[idx] || WORD_PAIRS[0];
+}
+
+/* ====== Configuration ====== */
+let cfg = load('uc_config', { players:5, under:1, blanc:false, names:[] });
+cfg.players = clamp(cfg.players||5,3,20);
+cfg.under = clamp(cfg.under||1,1,99);
+cfg.names = cfg.names || [];
+
+function clamp(v,min,max){ return Math.max(min,Math.min(max,v)); }
+// Undercover max : garde les civils au moins aussi nombreux que les imposteurs (undercover + blanc).
+function maxUnder(){ return Math.max(1, Math.floor((cfg.players - (cfg.blanc?2:0))/2)); }
+
+function goConfig(){ renderConfig(); show('screen-config'); }
+
+function renderConfig(){
+  if(cfg.players<4) cfg.blanc=false; // Monsieur Blanc demande >= 4 joueurs
+  cfg.under = clamp(cfg.under,1,maxUnder());
+  $('val-players').textContent = cfg.players;
+  $('val-under').textContent = cfg.under;
+  $('toggle-blanc').classList.toggle('on', cfg.blanc);
+  // noms
+  const wrap = $('names'); wrap.innerHTML='';
+  for(let i=0;i<cfg.players;i++){
+    const inp=document.createElement('input');
+    inp.type='text'; inp.placeholder='Joueur '+(i+1);
+    inp.value = cfg.names[i]||'';
+    inp.maxLength=18;
+    inp.oninput = e=>{ cfg.names[i]=e.target.value; };
+    wrap.appendChild(inp);
+  }
+  $('config-err').textContent='';
+}
+function changePlayers(d){
+  cfg.players = clamp(cfg.players+d,3,20);
+  if(cfg.players<4) cfg.blanc=false;
+  cfg.names = cfg.names.slice(0,cfg.players);
+  cfg.under = clamp(cfg.under,1,maxUnder());
+  renderConfig();
+}
+function changeUnder(d){ cfg.under = clamp(cfg.under+d,1,maxUnder()); renderConfig(); }
+function toggleBlanc(){
+  if(!cfg.blanc){
+    if(cfg.players<4){ $('config-err').textContent='Monsieur Blanc demande au moins 4 joueurs.'; return; }
+    cfg.blanc=true;
+  } else cfg.blanc=false;
+  cfg.under=clamp(cfg.under,1,maxUnder());
+  renderConfig();
+}
+
+/* ====== État de partie ====== */
+let game = null;
+
+function buildGame(){
+  const pair = drawPair();
+  // tirer au sort quel mot va aux civils
+  const flip = Math.random()<0.5;
+  const civilWord = flip ? pair[0] : pair[1];
+  const underWord = flip ? pair[1] : pair[0];
+
+  const n = cfg.players;
+  const names = [];
+  for(let i=0;i<n;i++) names.push((cfg.names[i]||'').trim() || ('Joueur '+(i+1)));
+
+  // rôles : choisir indices undercover + éventuel blanc
+  const idxs = shuffle([...Array(n).keys()]);
+  const underSet = new Set(idxs.slice(0, cfg.under));
+  let blancIdx = -1;
+  if(cfg.blanc){ blancIdx = idxs[cfg.under]; }
+
+  const players = names.map((name,i)=>{
+    let role='civil', word=civilWord;
+    if(i===blancIdx){ role='blanc'; word=null; }
+    else if(underSet.has(i)){ role='undercover'; word=underWord; }
+    return { id:i, name, role, word, alive:true };
+  });
+
+  game = {
+    players, civilWord, underWord, hasBlanc:cfg.blanc,
+    distOrder: shuffle([...Array(n).keys()]),
+    distPos:0, revealed:false, round:1, pendingElim:null
+  };
+}
+
+/* ====== Distribution ====== */
+function startGame(){
+  const imp = cfg.under + (cfg.blanc?1:0);
+  const civ = cfg.players - imp;
+  if(civ < 2){ $('config-err').textContent="Il faut au moins 2 civils."; return; }
+  if(civ < imp){ $('config-err').textContent="Les civils doivent être au moins aussi nombreux que les imposteurs."; return; }
+  store('uc_config', cfg);
+  buildGame();
+  show('screen-distribution');
+  renderDist();
+}
+function renderDist(){
+  game.revealed=false;
+  const pid = game.distOrder[game.distPos];
+  const p = game.players[pid];
+  $('dist-progress').textContent = `Joueur ${game.distPos+1} / ${game.players.length}`;
+  $('dist-name').textContent = p.name;
+  $('dist-front').style.display='';
+  $('dist-back').style.display='none';
+  $('dist-instr').textContent = 'Prends le téléphone, puis touche la carte.';
+  $('dist-next').style.visibility='hidden';
+  $('dist-next').textContent = (game.distPos < game.players.length-1) ? 'Masquer et passer' : 'Tout le monde a vu — Jouer';
+}
+function toggleReveal(){
+  if(game.revealed) return;
+  game.revealed=true;
+  const pid = game.distOrder[game.distPos];
+  const p = game.players[pid];
+  $('dist-front').style.display='none';
+  $('dist-back').style.display='';
+  const w=$('dist-word'), sub=$('dist-sub');
+  if(p.role==='blanc'){
+    w.textContent='Monsieur Blanc'; w.classList.add('blanc');
+    sub.textContent="Tu n'as aucun mot — observe et bluffe !";
+  } else {
+    w.textContent=p.word; w.classList.remove('blanc');
+    sub.textContent='Mémorise-le, ne le montre à personne.';
+  }
+  $('dist-instr').textContent='Touche « Masquer » quand tu as fini.';
+  $('dist-next').style.visibility='visible';
+}
+function distNext(){
+  if(game.distPos < game.players.length-1){
+    game.distPos++;
+    renderDist();
+  } else {
+    beginRound();
+  }
+}
+
+/* ====== Tours de jeu ====== */
+function alivePlayers(){ return game.players.filter(p=>p.alive); }
+
+function beginRound(){
+  // ordre de description : aléatoire, en évitant que Monsieur Blanc commence
+  let order = shuffle(alivePlayers().map(p=>p.id));
+  if(order.length>1){
+    const first = game.players[order[0]];
+    if(first.role==='blanc'){ [order[0],order[1]]=[order[1],order[0]]; }
+  }
+  game.speakOrder = order;
+  renderDescribe();
+  show('screen-describe');
+}
+function renderDescribe(){
+  const ord=$('describe-order'); ord.innerHTML='';
+  game.speakOrder.forEach((id,i)=>{
+    const d=document.createElement('div'); d.className='o';
+    d.innerHTML=`<b>${i+1}.</b> ${escapeHtml(game.players[id].name)}`;
+    ord.appendChild(d);
+  });
+  const list=$('describe-players'); list.innerHTML='';
+  alivePlayers().forEach(p=>{
+    const b=document.createElement('button'); b.className='btn-ghost';
+    b.textContent=p.name; b.onclick=null;
+    list.appendChild(b);
+  });
+}
+function goVote(){
+  const list=$('vote-players'); list.innerHTML='';
+  alivePlayers().forEach(p=>{
+    const b=document.createElement('button');
+    b.textContent='Éliminer '+p.name;
+    b.onclick=()=>eliminate(p.id);
+    list.appendChild(b);
+  });
+  show('screen-vote');
+}
+function eliminate(id){
+  const p=game.players[id];
+  p.alive=false;
+  game.pendingElim=p;
+  // affichage révélation
+  $('elim-name').textContent=p.name;
+  const pill=$('elim-role');
+  const w=$('elim-word'), sub=$('elim-sub');
+  w.classList.remove('blanc');
+  if(p.role==='civil'){ pill.className='role-pill pill-civil'; pill.textContent='Civil'; w.textContent=p.word; sub.textContent='Aïe… c\'était un civil.'; }
+  else if(p.role==='undercover'){ pill.className='role-pill pill-under'; pill.textContent='Undercover'; w.textContent=p.word; sub.textContent='Un imposteur démasqué !'; }
+  else { pill.className='role-pill pill-blanc'; pill.textContent='Monsieur Blanc'; w.textContent='Aucun mot'; sub.textContent='C\'était Monsieur Blanc !'; w.classList.add('blanc'); }
+  $('elim-continue').style.display = (p.role==='blanc') ? 'none' : '';
+  show('screen-eliminated');
+
+  // Monsieur Blanc éliminé : tentative immédiate (sauf si déjà fini ? on lui laisse sa chance)
+  if(p.role==='blanc'){
+    setTimeout(()=>{ openBlancAttempt(p); }, 900);
+  }
+}
+function afterElimination(){
+  const w = checkWinner();
+  if(w){ endGame(w); }
+  else { game.round++; beginRound(); }
+}
+
+/* Monsieur Blanc tente de deviner */
+function openBlancAttempt(p){
+  $('blanc-name').textContent=p.name;
+  $('blanc-civil-word').style.display='none';
+  $('blanc-civil-word').textContent='';
+  $('blanc-judge').style.display='none';
+  $('blanc-reveal-btn').style.display='';
+  show('screen-blanc');
+}
+function revealCivilWord(){
+  $('blanc-civil-word').textContent='Mot des civils : '+game.civilWord;
+  $('blanc-civil-word').style.display='';
+  $('blanc-reveal-btn').style.display='none';
+  $('blanc-judge').style.display='flex';
+}
+function blancGuess(found){
+  if(found){ endGame('blanc'); return; }
+  const w=checkWinner();
+  if(w){ endGame(w); } else { game.round++; beginRound(); }
+}
+
+/* ====== Conditions de victoire ====== */
+function checkWinner(){
+  const alive=alivePlayers();
+  const civils=alive.filter(p=>p.role==='civil').length;
+  const imposteurs=alive.filter(p=>p.role!=='civil').length; // undercover + blanc
+  if(imposteurs===0) return 'civil';
+  if(imposteurs>=civils) return 'undercover';
+  return null;
+}
+
+/* ====== Fin de partie ====== */
+function endGame(winner){
+  // score
+  const sc = load('uc_score', {civil:0,undercover:0,blanc:0,parties:0});
+  sc.parties=(sc.parties||0)+1;
+  sc[winner]=(sc[winner]||0)+1;
+  store('uc_score', sc);
+
+  const res=$('end-result'), sub=$('end-sub');
+  if(winner==='civil'){ res.textContent='🎉 Les Civils gagnent !'; res.className='big-result result-civil';
+    sub.textContent='Tous les imposteurs ont été démasqués.'; }
+  else if(winner==='undercover'){ res.textContent='🕵️ Les Undercover gagnent !'; res.className='big-result result-under';
+    sub.textContent='Les imposteurs ont pris le dessus.'; }
+  else { res.textContent='🎩 Monsieur Blanc gagne !'; res.className='big-result result-blanc';
+    sub.textContent='Il a deviné le mot des civils et vole la victoire.'; }
+
+  const rv=$('end-reveal'); rv.innerHTML='';
+  game.players.forEach(p=>{
+    const b=document.createElement('div'); b.className='btn-ghost'; b.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:16px;';
+    const pill = p.role==='civil'?'<span class="role-pill pill-civil">Civil</span>'
+      : p.role==='undercover'?'<span class="role-pill pill-under">Undercover</span>'
+      : '<span class="role-pill pill-blanc">M. Blanc</span>';
+    const word = p.role==='blanc' ? '—' : escapeHtml(p.word);
+    b.innerHTML=`<span>${escapeHtml(p.name)} <span class="muted" style="font-size:13px;">(${word})</span></span>${pill}`;
+    rv.appendChild(b);
+  });
+  show('screen-end');
+}
+function replaySame(){ startGame(); }
+
+/* ====== Scores ====== */
+function openScore(){ renderScore(); show('screen-score'); }
+function renderScore(){
+  const sc=load('uc_score',{civil:0,undercover:0,blanc:0,parties:0});
+  $('score-box').innerHTML=`
+    <div class="score-line"><span>Parties jouées</span><b>${sc.parties||0}</b></div>
+    <div class="score-line"><span class="result-civil">Victoires Civils</span><b>${sc.civil||0}</b></div>
+    <div class="score-line"><span class="result-under">Victoires Undercover</span><b>${sc.undercover||0}</b></div>
+    <div class="score-line"><span class="result-blanc">Victoires Monsieur Blanc</span><b>${sc.blanc||0}</b></div>`;
+}
+function resetScore(){ store('uc_score',{civil:0,undercover:0,blanc:0,parties:0}); renderScore(); }
+
+function escapeHtml(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* init */
+renderConfig();
+</script>
+</body>
+</html>
